@@ -470,7 +470,7 @@ export const copy = {
     /** Folded away under the recommended way, on the help page. */
     otherWays: 'Other ways',
     buttonTitle: 'The wish list extension',
-    buttonText: 'On any store product listing, click the gift icon in your toolbar: the name, photo, price, size and color fill themselves in, and it\'s added right there. Choose who it\'s for: you, a child whose list you manage, or a secret idea for someone. It also opens your whole wish list in the browser\'s side panel, next to whatever you\'re looking at, and imports Amazon lists.',
+    buttonText: 'On any store product listing, click the gift icon in your toolbar: the name, photo, price, size and color fill themselves in, and it\'s added right there. Choose who it\'s for: you, a child whose list you manage, or a secret idea for someone. It also opens your whole wish list in the browser\'s side panel, next to whatever you\'re looking at. And it brings in a whole Amazon wish list: open the list on Amazon, click the gift, and choose Import this list.',
     download: '[Download the wish list extension](zip) and unzip it.',
     openExtensions: 'Open **{page}** and switch on **Developer mode**.',
     loadUnpacked: 'Click **Load unpacked** and choose the unzipped folder. Then pin the gift to the toolbar.',
@@ -496,7 +496,7 @@ export const copy = {
     helpersText: 'Optional. Each one reads a shop\'s page so the name, photo and price fill themselves in.',
     iosTitle: 'The Shortcut',
     iosText: 'Adds **Add to wish list** to Safari\'s Share menu: on any store product listing, tap **Share**, then **Add to wish list**. Tap the button below on your iPhone or iPad, then **Add Shortcut**.',
-    iosOtherApps: 'In another app, use its Share → **Copy link**, then **Paste a link** in the wish list.',
+    iosOtherApps: 'It works from other apps too (the Amazon app, say): tap **Share**, then **Add to wish list**. They only pass on the link and name, so add a photo or price by hand if you like.',
     /** For whoever builds the Shortcut, once, for the whole family. */
     shortcutBuildHint: 'Building the Shortcut for the family? This copies its script, ready to paste into Run JavaScript on Web Page.',
     shortcutCopy: 'Copy the Shortcut script',
@@ -509,6 +509,9 @@ export const copy = {
     someoneElseA: 'Someone else\'s link was opened on this device. Open your own link and choose to switch. Nothing is lost: everyone\'s lists are kept safely and come back.',
     canTheySeeQ: 'Can the person see what I\'m getting them?',
     canTheySeeA: 'No. Your own list never shows who\'s getting what, and secret ideas for you are hidden from you.',
+    /** "[…](computer)" opens the computer steps at the top of the help page. */
+    importQ: 'Can I bring in my Amazon wish list?',
+    importA: 'Yes, on a computer, in **Chrome** or **Edge** with [the wish list extension](computer) installed. Open your list on Amazon, click the gift in the toolbar, and choose **Import this list**. It can\'t be done from a phone or tablet yet.',
     passwordQ: 'Is there a password?',
     passwordA: 'No. Your personal link is your way in. Keep it to yourself, and don\'t forward the invite.',
   },

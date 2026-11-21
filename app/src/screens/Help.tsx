@@ -17,11 +17,12 @@ const c = copy.help;
  */
 export function Help() {
   const device = useMemo(() => detectDevice(), []);
-  const [platform, setPlatform] = useState<Platform>(device.platform);
+  // help#computer opens on the computer steps (the import answer links there).
+  const [platform, setPlatform] = useState<Platform>(location.hash === '#computer' ? 'desktop' : device.platform);
   const base = import.meta.env.BASE_URL;
   const signedIn = useLiveQuery(async () => !!(await db.identity.get('me')), [], false);
   const faq: [string, string][] = [
-    [c.newPhoneQ, c.newPhoneA], [c.addDeviceQ, c.addDeviceA], [c.someoneElseQ, c.someoneElseA], [c.canTheySeeQ, c.canTheySeeA], [c.passwordQ, c.passwordA],
+    [c.newPhoneQ, c.newPhoneA], [c.addDeviceQ, c.addDeviceA], [c.someoneElseQ, c.someoneElseA], [c.canTheySeeQ, c.canTheySeeA], [c.importQ, c.importA], [c.passwordQ, c.passwordA],
   ];
   return (
     <section className="screen help">
@@ -53,7 +54,9 @@ export function Help() {
       </details>
       </>}
 
-      {faq.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{rich(a)}</p></details>)}
+      {faq.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{rich(a, {}, { computer: label => (
+        <a href="#computer" onClick={e => { e.preventDefault(); setPlatform('desktop'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{label}</a>
+      ) })}</p></details>)}
     </section>
   );
 }

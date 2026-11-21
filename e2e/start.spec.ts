@@ -43,3 +43,12 @@ test('I lost my link: the organizer types the number on screen, and that device 
   await expect(mom.getByRole('heading', { name: 'Hi Mom' })).toBeVisible();
   await ctx.close();
 });
+
+test('the help page says list import needs the computer extension, and links to its steps', async ({ page }) => {
+  await page.goto('help');
+  await page.getByText('Can I bring in my Amazon wish list?').click();
+  await expect(page.getByText(/in Chrome or Edge with the wish list extension installed/)).toBeVisible();
+  await page.getByRole('link', { name: 'the wish list extension', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Computer', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('heading', { name: 'The wish list extension' })).toBeVisible();
+});
