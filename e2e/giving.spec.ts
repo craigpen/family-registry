@@ -35,18 +35,24 @@ test("I'll get this: the family sees it, the recipient's device never gets it", 
   await expect(mom.getByRole('status')).toContainText("You're getting the Watercolor paints");
   await expect(mom.getByRole('button', { name: /Watercolor paints/ })).toContainText("You're getting this");
 
-  // Dad sees Mom has it.
+  // Dad sees it's claimed, dimmed, but not by whom.
   await dad.getByRole('button', { name: 'Back', exact: true }).click();
   await dad.getByRole('button', { name: /Lily/ }).click();
-  await expect(dad.getByRole('button', { name: /Watercolor paints/ })).toContainText('Mom is getting this');
-  await dad.getByRole('button', { name: /Watercolor paints/ }).click();
+  const card = dad.getByRole('button', { name: /Watercolor paints/ });
+  await expect(card).toContainText('Claimed', { timeout: 15_000 });
+  await expect(card).toHaveClass(/dim/);
+  await expect(card).not.toContainText('Mom');
+  await card.click();
+  await expect(dad.getByText('Someone else is getting this.')).toBeVisible();
+  await expect(dad.getByRole('dialog')).not.toContainText('Mom');
   await expect(dad.getByRole('button', { name: "I'll get this" })).toHaveCount(0);
   await dad.keyboard.press('Escape');
 
-  // Mom buys it.
+  // Mom buys it: still just Claimed for Dad.
   await mom.getByRole('button', { name: /Watercolor paints/ }).click();
   await mom.getByRole('button', { name: 'I got it' }).click();
-  await expect(dad.getByRole('button', { name: /Watercolor paints/ })).toContainText('Mom got this');
+  await expect(card).toContainText('Claimed');
+  await expect(card).not.toContainText('Mom');
 
   // Lily sees nothing of it, and her device never received a claim.
   await lily.reload();

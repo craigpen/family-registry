@@ -45,20 +45,19 @@ export function ItemSheet({ item, viewer, ownerName, ownerBirthday, nameOf, canE
       giving = <>
         <div className="claim-status mine">{holder.state === 'bought' ? <CheckCircle weight="fill" aria-hidden /> : <HandHeart weight="fill" aria-hidden />}
           <span>{holder.state === 'bought' ? t(c.youBoughtFor, { occasion: label, name: ownerName ?? c.they }) : t(c.youreGettingFor, { occasion: label, name: ownerName ?? c.They })}</span></div>
-        {boughtTwice && <div className="claim-status warn"><Warning weight="fill" aria-hidden /><span>{t(c.boughtToo, { names: others.filter(o => o.state === 'bought').map(o => nameOf(o.author)).join(copy.common.and) })}</span></div>}
+        {boughtTwice && <div className="claim-status warn"><Warning weight="fill" aria-hidden /><span>{c.boughtToo}</span></div>}
         {holder.state === 'getting'
           ? <button className="btn pine" onClick={() => onClaim({ kind: 'bought' })}><Check weight="bold" aria-hidden /> {c.iBoughtIt}</button>
           : !item.given.some(g => g.by === viewer) && <button className="btn ghost" onClick={() => onClaim({ kind: 'given' })}><Gift aria-hidden /> {c.givenAlready}</button>}
         <button className="btn quiet" onClick={() => onClaim({ kind: 'release' })}>{holder.state === 'bought' ? c.didntBuy : c.neverMind}</button>
       </>;
     } else {
-      const name = nameOf(holder.author);
+      // Claimed by someone else: never who (only the one getting it knows).
       giving = <>
-        <div className="claim-status taken">{holder.state === 'bought' ? <CheckCircle weight="fill" aria-hidden /> : <HandHeart weight="fill" aria-hidden />}
-          <span>{rich(holder.state === 'bought' ? c.alreadyBought : c.alsoGetting, { name })}</span></div>
+        <div className="claim-status taken"><HandHeart weight="fill" aria-hidden /><span>{rich(c.claimedBySomeone)}</span></div>
         {myClaim && (boughtTwice && myClaim.state === 'bought'
-          ? <div className="claim-status warn"><Warning weight="fill" aria-hidden /><span>{t(c.bothBought, { name })}</span></div>
-          : <div className="claim-status warn"><Warning weight="fill" aria-hidden /><span>{t(c.gotThereFirst, { name })}</span></div>)}
+          ? <div className="claim-status warn"><Warning weight="fill" aria-hidden /><span>{c.bothBought}</span></div>
+          : <div className="claim-status warn"><Warning weight="fill" aria-hidden /><span>{c.gotThereFirst}</span></div>)}
         {myClaim && <button className="btn ghost" onClick={() => onClaim({ kind: 'release' })}>{c.letGo}</button>}
       </>;
     }

@@ -22,18 +22,21 @@ export function ReallyWant() {
   return <span className="heart" title={c.reallyWant}><Heart weight="fill" aria-label={c.reallyWant} /></span>;
 }
 
-/** What a giver sees about who's getting it. Never shown to the recipient (their app has no claims). */
-export function ClaimPill({ item, viewer, nameOf }: { item: ItemState; viewer: string; nameOf: (pk: string) => string }) {
+/**
+ * What a giver sees: up for grabs, mine, or claimed (never by whom: only the one getting it knows).
+ * Never shown to the recipient (their app has no claims).
+ */
+export function ClaimPill({ item, viewer }: { item: ItemState; viewer: string }) {
   const h = item.claims.holder;
   if (!h) return <span className="pill free">{c.upForGrabs}</span>;
   if (h.author === viewer) return <span className="pill mine">{h.state === 'bought' ? <><CheckCircle weight="fill" aria-hidden />{c.youBought}</> : <><HandHeart weight="fill" aria-hidden />{c.youreGetting}</>}</span>;
-  return <span className="pill taken">{h.state === 'bought' ? <><CheckCircle weight="fill" aria-hidden />{t(c.boughtBy, { name: nameOf(h.author) })}</> : <><HandHeart weight="fill" aria-hidden />{t(c.isGetting, { name: nameOf(h.author) })}</>}</span>;
+  return <span className="pill taken"><HandHeart weight="fill" aria-hidden />{c.claimed}</span>;
 }
 
-export function ItemCard({ item, onOpen, viewer, nameOf, isNew = false, meta: extra }: {
+export function ItemCard({ item, onOpen, viewer, isNew = false, meta: extra }: {
   item: ItemState; onOpen: () => void;
-  /** Set when someone other than the owner is looking: shows who's getting it. */
-  viewer?: string; nameOf?: (pk: string) => string; isNew?: boolean; meta?: string;
+  /** Set when someone other than the owner is looking: shows whether it's claimed. */
+  viewer?: string; isNew?: boolean; meta?: string;
 }) {
   const meta = extra ?? [item.content.price, whereFrom(item)].filter(Boolean).join(' · ');
   const taken = !!viewer && !!item.claims.holder && item.claims.holder.author !== viewer;
@@ -44,7 +47,7 @@ export function ItemCard({ item, onOpen, viewer, nameOf, isNew = false, meta: ex
       <span className="body">
         <div className="t">{item.content.title} {item.content.reallyWant && <ReallyWant />}</div>
         {meta && <div className="s">{meta}</div>}
-        {viewer && nameOf && <ClaimPill item={item} viewer={viewer} nameOf={nameOf} />}
+        {viewer && <ClaimPill item={item} viewer={viewer} />}
       </span>
     </button>
   );

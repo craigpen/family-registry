@@ -35,7 +35,7 @@ export function PersonList({ fam, pubkey, seen, onBack, onOpen, onAdd, onIdea, o
   const helper = p.helpers.includes(fam.me.pubkey);
   const nameOf = (pk: string) => (pk === fam.me.pubkey ? copy.common.you : firstName(fam.people.get(pk)?.name ?? copy.common.someone));
   const card = (i: ItemState) => (
-    <ItemCard key={i.id} item={i} onOpen={() => onOpen(i)} viewer={fam.me.pubkey} nameOf={nameOf}
+    <ItemCard key={i.id} item={i} onOpen={() => onOpen(i)} viewer={fam.me.pubkey}
       isNew={isNew({ ...seen, at: { ...seen.at, [pubkey]: since.current } }, pubkey, i, fam.me.pubkey)} />
   );
 

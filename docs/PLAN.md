@@ -190,13 +190,14 @@ There is no backend. The app is a static site that talks to several public relay
 - **Blinded tag:** `d = claim:` + a truncated `HMAC(K, "claim-tag")`, not the item id. Strangers on relays can't link claims to items or count them. The recipient could compute the tag, but their app never does: it never fetches or decrypts claims on its own items or on surprise ideas for itself.
 - **Hidden tags (how "never fetches" works):** claims, and surprise ideas, carry the recipient's **hidden tag** for each group (`["x", HKDF(groupKey, "family-registry/hidden/v1:" + recipient pubkey)]`) instead of the group's `h` tag. Every device subscribes to `#h` for its groups plus `#x` for everyone in them *except its own person*. So claims on Lily's items and ideas for Lily never reach Lily's devices at all. As a second guard, the app drops any that arrive anyway before display. Tested at the database level in `e2e/giving.spec.ts`.
 - **Undo** publishes the same claim with state `released`.
+- **What others see:** only the claimer sees "You're getting this" (or "You got this"). Everyone else, the recipient aside, sees the item dimmed with just **Claimed**, never who claimed it (owner's decision, 2026-11-21). The claim event is still signed by its claimer, so this is the app keeping quiet, like the rest of the surprise.
 
 ### Who gets it when two people claim
 
 1. `bought` beats `getting`. Whoever has actually bought it keeps it.
 2. Between two claims in the same state, the earlier `created_at` wins, and ties go to the lower pubkey.
 3. Events dated more than an hour in the future are ignored until their time comes, so a phone with a wrong clock can't win every race.
-4. The loser is told: "Mom got there first." If both have marked **Bought it**, nothing is resolved automatically; both see "You and Mom both bought this" and sort it out between themselves.
+4. The loser is told: "Someone else got there first." If both have marked **Bought it**, nothing is resolved automatically; both see "Someone else got this too. May be worth checking." (no names) and sort it out between themselves.
 
 Offline claims are published with the time they were made, so a claim can "arrive late" and win under rule 2. Rules 1 and 4 keep that from undoing a purchase.
 

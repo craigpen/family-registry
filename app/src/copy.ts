@@ -119,12 +119,12 @@ export const copy = {
   },
 
   item: {
-    /** On cards in someone else's list: who's getting it. */
+    /** On cards in someone else's list: whether it's claimed (never by whom, except to the one getting it). */
     upForGrabs: 'Up for grabs',
     youBought: 'You got this',
     youreGetting: 'You\'re getting this',
-    boughtBy: '{name} got this',
-    isGetting: '{name} is getting this',
+    /** Someone else is getting it, or got it: the card is dimmed. */
+    claimed: 'Claimed',
     reallyWant: 'Really want',
     /** Item sheet line, when the heart is on. */
     ownerReallyWants: '{name} really wants this',
@@ -142,18 +142,17 @@ export const copy = {
     youreGettingFor: 'You\'re getting this for {occasion}.',
     they: 'they',
     They: 'They',
-    /** When someone else bought it as well as you. */
-    boughtToo: '{names} got it too. May be worth checking.',
+    /** When someone else bought it as well as you (never says who). */
+    boughtToo: 'Someone else got it too. May be worth checking.',
     iBoughtIt: 'I got it',
     givenAlready: 'I\'ve given it already',
     didntBuy: 'I didn’t get it after all',
     neverMind: 'Never mind',
-    /** Item sheet, when someone else is getting it. */
-    alreadyBought: '**{name}** already got this.',
-    alsoGetting: '**{name}** is getting this.',
+    /** Item sheet, when someone else is getting it or got it (never says who). */
+    claimedBySomeone: '**Claimed.** Someone else is getting this.',
     /** ...and you had said you'd get it too. */
-    bothBought: 'You and {name} both got this. May be worth checking.',
-    gotThereFirst: '{name} got there first.',
+    bothBought: 'Someone else got this too. May be worth checking.',
+    gotThereFirst: 'Someone else got there first.',
     letGo: 'OK, let it go',
     /** For the owner (or their helpers). */
     backOnList: 'Back on my list',
@@ -616,7 +615,7 @@ export const copy = {
     addThem: 'Add them',
     nameLabel: 'Name',
     helpersLabel: 'Who helps manage {name}\'s list',
-    helpersHint: 'They can add to it and change it, and they see who\'s getting what on it.',
+    helpersHint: 'They can add to it and change it, and they see what\'s already claimed on it.',
     doesntUse: 'Doesn\'t use the app',
     coOrganizer: 'Co-organizer',
     coOrganizerHint: 'Can add people and send invites, and holds the family backup.',
