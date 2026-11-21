@@ -136,6 +136,17 @@ test('the organizer removes Kate: she is let go, Mom moves to the new words by h
   await kate.context().close();
 });
 
+test('after a removal, the organizer can still add someone and invite them', async ({ page: dad }) => {
+  await startFamily(dad, 'Dad');
+  await addPersonAndGetLink(dad, 'Kate');
+  await dad.keyboard.press('Escape');
+  await dad.getByRole('button', { name: 'Edit Kate' }).click();
+  await dad.getByRole('button', { name: 'Remove Kate from the family' }).click();
+  await expect(dad.getByRole('status').filter({ hasText: 'Kate is removed' })).toBeVisible({ timeout: 15_000 });
+  const link = await addPersonAndGetLink(dad, 'Sam');
+  expect(link).toContain('#g=');
+});
+
 test('Settings can check the connection: each relay, and what this device has', async ({ page: dad }) => {
   await startFamily(dad, 'Dad');
   await dad.getByRole('button', { name: 'Settings' }).click();
