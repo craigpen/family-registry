@@ -7,6 +7,7 @@ import { signIn, startFamily } from './identity.ts';
 import { addIdea, addItem, removeItem, reveal, revealPastGifts, setClaim } from './items.ts';
 import { addPerson, inviteLinkFor, updatePerson } from './people.ts';
 import { groupsOf, ingest } from './store.ts';
+import { listsTable } from './listsTable.ts';
 
 /*
  * A small family on separate "devices" (separate databases). A shared list of events
@@ -103,6 +104,28 @@ describe('secret ideas', () => {
     expect((await family()).itemsOf(lily).map(i => i.content.title)).toEqual(['Riding lesson']);
     await sync('lily');
     expect((await family()).itemsOf(lily)).toHaveLength(0);
+  });
+});
+
+describe('copy everyone’s lists', () => {
+  it('gives the organizer a table of wishes, without surprise ideas', async () => {
+    await use('lily');
+    await addItem({ ...draft('Paints'), price: '$12', links: ['https://example.com/paints'], reallyWant: true, notes: 'the big\tset' });
+    await sync('lily');
+    await use('mom');
+    await addItem(draft('Scarf'));
+    await addIdea(draft('Riding lesson'), lily);
+    await sync('mom');
+    await sync('dad');
+    const { rows, text, html } = listsTable(await family());
+    expect(rows).toEqual([
+      ['Mom', 'Scarf', '', '', '', ''],
+      ['Lily', 'Paints', '$12', 'the big\tset', 'https://example.com/paints', 'Yes'],
+    ]);
+    const lines = text.split('\n');
+    expect(lines[0]).toBe('Person\tWish\tPrice\tNotes\tLink\tReally wants it');
+    expect(lines[2]).toBe('Lily\tPaints\t$12\tthe big set\thttps://example.com/paints\tYes');
+    expect(html).toContain('<a href="https://example.com/paints">');
   });
 });
 

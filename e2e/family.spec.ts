@@ -190,3 +190,16 @@ test('the organizer shows a code for someone, and their device signs in with it'
   await expect(ipad.locator('h1', { hasText: 'Hi Kate' })).toBeVisible({ timeout: 15_000 });
   await ctx.close();
 });
+
+test('the organizer copies everyone’s lists as a table', async ({ page: dad }) => {
+  await dad.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await startFamily(dad, 'Dad');
+  await goToMyList(dad);
+  await addWish(dad, 'Pizza pan');
+  await dad.getByRole('navigation').getByRole('button', { name: 'Family' }).click();
+  await dad.getByRole('button', { name: 'People', exact: true }).click();
+  await dad.getByRole('button', { name: 'Copy everyone’s lists' }).click();
+  await expect(dad.getByRole('status')).toContainText('Copied 1 wish');
+  const text = await dad.evaluate(() => navigator.clipboard.readText());
+  expect(text.split(/\r?\n/)).toEqual(['Person\tWish\tPrice\tNotes\tLink\tReally wants it', 'Dad\tPizza pan\t\t\t\t']);
+});

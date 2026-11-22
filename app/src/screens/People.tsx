@@ -1,9 +1,11 @@
-import { ArrowLeft, CheckCircle, CircleDashed, Clock, CrownSimple, HandHeart, Plus, Printer, UserPlus, UsersThree } from '@phosphor-icons/react';
+import { ArrowLeft, CheckCircle, CircleDashed, Clock, Copy, CrownSimple, HandHeart, Plus, Printer, UserPlus, UsersThree } from '@phosphor-icons/react';
 import type { Member } from '@family-registry/core';
 import { copy } from '../copy.ts';
 import type { Family } from '../family.ts';
+import { copyListsTable } from '../listsTable.ts';
+import { useToast } from '../ui/Toast.tsx';
 import { Avatar } from '../ui/bits.tsx';
-import { t } from '../ui/text.tsx';
+import { plural, t } from '../ui/text.tsx';
 
 const c = copy.people;
 
@@ -39,6 +41,13 @@ export function People({ fam, onBack, onInvite, onMyDevice, onAddPerson, onNewGr
   fam: Family; onBack: () => void; onInvite: (pk: string, groupTag: string) => void; onMyDevice: () => void; onAddPerson: () => void; onNewGroup: () => void;
   onBackup: () => void; onEdit: (pk: string) => void;
 }) {
+  const toast = useToast();
+  const copyLists = async () => {
+    try {
+      const n = await copyListsTable(fam);
+      toast(<><Copy weight="fill" aria-hidden /> {plural(c.listsCopied, n)}</>);
+    } catch { toast(c.listsCopyFailed); }
+  };
   const nameOf = (pk: string) => (pk === fam.me.pubkey ? c.youLower : fam.people.get(pk)?.name.replace(/^(Aunt|Uncle) /, '') ?? c.someoneLower);
   const row = (m: Member, tag: string) => {
     const s = statusOf(fam, m.pubkey);
@@ -80,6 +89,7 @@ export function People({ fam, onBack, onInvite, onMyDevice, onAddPerson, onNewGr
       <button className="btn primary" style={{ marginTop: 20 }} onClick={onAddPerson}><UserPlus weight="bold" aria-hidden /> {c.addSomeone}</button>
       <button className="btn ghost" onClick={onNewGroup}><Plus aria-hidden /> {c.newGroup}</button>
       <button className="btn ghost" onClick={onBackup}><Printer aria-hidden /> {c.printBackup}</button>
+      <button className="btn ghost" onClick={() => void copyLists()}><Copy aria-hidden /> {c.copyLists}</button>
     </section>
   );
 }

@@ -548,6 +548,26 @@ export const copy = {
     addSomeone: 'Add someone',
     newGroup: 'Start another group',
     printBackup: 'Print family backup',
+    /** Under Print family backup: copies everyone's lists as a table to paste into a spreadsheet, document or email. */
+    copyLists: 'Copy everyone’s lists',
+    /** The note after copying. */
+    listsCopied: {
+      zero: 'Nobody has anything on their list yet.',
+      one: 'Copied 1 wish. Paste it into a spreadsheet, document or email.',
+      many: 'Copied {n} wishes. Paste them into a spreadsheet, document or email.',
+    } as Plural,
+    /** Copying didn't work (some browsers block it). */
+    listsCopyFailed: 'Couldn’t copy here. Try another browser.',
+    /** The copied table's column headings. Surprise ideas and who's getting what are never included. */
+    table: {
+      person: 'Person',
+      item: 'Wish',
+      price: 'Price',
+      notes: 'Notes',
+      link: 'Link',
+      reallyWant: 'Really wants it',
+      yes: 'Yes',
+    },
   },
 
   invite: {
