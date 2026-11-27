@@ -5,7 +5,7 @@ import { upcomingOccasions, type AddPrefill, type Invite, type ItemState } from 
 import { copy } from './copy.ts';
 import { db } from './db.ts';
 import { hiddenTagsToFetch, useFamily, type Family } from './family.ts';
-import { announceJoined, ensureRosters, signIn, startFamily, switchTo, type SignInResult } from './identity.ts';
+import { announceJoined, signIn, startFamily, switchTo, type SignInResult } from './identity.ts';
 import { addIdea, addItem, markGot, removeItem, reveal, revealPastGifts, setClaim, shareItemsWithAllGroups, updateItem, type ItemDraft } from './items.ts';
 import { addPerson, createGroup, markInvited, removePerson, updatePerson } from './people.ts';
 import { mayEditProfile, saveProfile, shareProfilesWithAllGroups, type ProfileChanges } from './profile.ts';
@@ -68,7 +68,6 @@ function Registry() {
   const { screen, sheet, setSheet, reset: setScreen } = nav;
   const [pendingAdd, setPendingAdd] = useState<AddPrefill | null>(null);
   const [someoneElse, setSomeoneElse] = useState<Extract<SignInResult, { kind: 'someone-else' }> | null>(null);
-  const [synced, setSynced] = useState(false);
 
   const largeText = !!prefs?.largeText;
   useEffect(() => { document.documentElement.classList.toggle('large', largeText); }, [largeText]);
@@ -108,11 +107,13 @@ function Registry() {
   const hidden = fam ? hiddenTagsToFetch(fam).join() : '';
   /** The tags of the last listen that finished its first full sync. */
   const [syncedTags, setSyncedTags] = useState('');
+  /** A full sync of exactly these groups (not of whoever this device was before a switch). */
+  const synced = !!tags && syncedTags === tags;
   useEffect(() => {
     if (!tags) { sync.stop(); return; }
     sync.start();
     sync.listen(tags.split(','), hidden ? hidden.split(',') : []);
-    const off = sync.onStatus(s => { if (s === 'synced') { setSynced(true); setSyncedTags(tags); } });
+    const off = sync.onStatus(s => { if (s === 'synced') setSyncedTags(tags); });
     return () => { off(); };
   }, [tags, hidden]);
 
@@ -134,8 +135,7 @@ function Registry() {
   useEffect(() => {
     if (!fam || !synced || announced.current === tags + rostered) return;
     announced.current = tags + rostered;
-    void ensureRosters(fam.me, fam.groups.filter(g => g.rosterBy).map(g => g.tag))
-      .then(() => announceJoined(fam.me)).then(shareItemsWithAllGroups).then(shareProfilesWithAllGroups).then(() => revealPastGifts()).then(startSeen)
+    void announceJoined(fam.me).then(shareItemsWithAllGroups).then(shareProfilesWithAllGroups).then(() => revealPastGifts()).then(startSeen)
       .then(() => db.events.toArray()).then(evs => sync.repair(evs.filter(e => e.event.pubkey === fam.me.pubkey).map(e => e.event),
         // Still the newest version, and not waiting in the outbox (sending the same event twice at once loses one reply).
         async id => !!(await db.events.get(id)) && !(await db.outbox.get(id))));
