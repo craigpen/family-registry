@@ -7,7 +7,7 @@ import { db } from './db.ts';
 import { hiddenTagsToFetch, useFamily, type Family } from './family.ts';
 import { announceJoined, signIn, startFamily, switchTo, type SignInResult } from './identity.ts';
 import { addIdea, addItem, markGot, removeItem, reveal, revealPastGifts, setClaim, shareItemsWithAllGroups, updateItem, type ItemDraft } from './items.ts';
-import { addPerson, createGroup, markInvited, removePerson, updatePerson } from './people.ts';
+import { addPerson, createGroup, markInvited, removePerson, repairBackup, shareMyWords, updatePerson } from './people.ts';
 import { mayEditProfile, saveProfile, shareProfilesWithAllGroups, type ProfileChanges } from './profile.ts';
 import { followRekeys, leaveRemovedGroups, noteRosters } from './rekey.ts';
 import { listenTagsOf } from './store.ts';
@@ -140,6 +140,12 @@ function Registry() {
         // Still the newest version, and not waiting in the outbox (sending the same event twice at once loses one reply).
         async id => !!(await db.events.get(id)) && !(await db.outbox.get(id))));
   }, [fam, synced, tags, rostered]);
+
+  // Keeping the family backup whole: my words to the organizers, and (as an organizer) anyone missing put back.
+  useEffect(() => {
+    if (!fam || !synced) return;
+    void shareMyWords(fam).then(() => repairBackup(fam));
+  }, [fam, synced]);
 
   // Open the Add sheet with shared details once someone is signed in and welcomed.
   useEffect(() => {

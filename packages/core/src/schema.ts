@@ -132,6 +132,13 @@ export type Vault = v.InferOutput<typeof VaultV1>;
 export const RekeyV1 = v.object({ v: v.literal(1), words: Words });
 export type Rekey = v.InferOutput<typeof RekeyV1>;
 
+/**
+ * `d = words`: a person's own words, sealed like the vault for each organizer (and themselves).
+ * Lets organizers' apps put someone back in the backup by themselves if the vault ever loses them.
+ */
+export const OwnWordsV1 = v.object({ v: v.literal(1), words: Words });
+export type OwnWords = v.InferOutput<typeof OwnWordsV1>;
+
 const parser = <T extends v.GenericSchema>(schema: T) => (raw: unknown): v.InferOutput<T> | null => {
   const r = v.safeParse(schema, raw);
   return r.success ? r.output : null;
@@ -141,3 +148,4 @@ export const parseJoined = parser(JoinedV1);
 export const parseVault = parser(VaultV1);
 export const parseProfile = parser(ProfileV1);
 export const parseRekey = parser(RekeyV1);
+export const parseOwnWords = parser(OwnWordsV1);

@@ -72,11 +72,28 @@ export async function startFamily(name: string, familyName = 'Our family'): Prom
 }
 
 /** Says "this device is set up and in use" (and what kind of device it is), at most once a day per group or when that changes. */
-export async function announceJoined(me: Identity) {
-  const prefs = (await db.prefs.get('prefs')) ?? { id: 'prefs' as const, largeText: false };
-  const device = prefs.device ?? crypto.randomUUID().slice(0, 8);
+let announcing: Promise<void> = Promise.resolve();
+export function announceJoined(me: Identity): Promise<void> {
+  // One at a time: two at once would each make up a device id, and look like two devices.
+  announcing = announcing.catch(() => {}).then(() => announceJoinedNow(me));
+  return announcing;
+}
+
+/** This device's id, made once (in one step, so two callers can't make two). */
+export function deviceId(): Promise<string> {
+  return db.transaction('rw', db.prefs, async () => {
+    const prefs = (await db.prefs.get('prefs')) ?? { id: 'prefs' as const, largeText: false };
+    if (prefs.device) return prefs.device;
+    const device = crypto.randomUUID().slice(0, 8);
+    await db.prefs.put({ ...prefs, device });
+    return device;
+  });
+}
+
+async function announceJoinedNow(me: Identity) {
   // Kept before anything goes out, so this device never mistakes its own marker for another device's.
-  if (!prefs.device) await db.prefs.put({ ...prefs, device });
+  const device = await deviceId();
+  const prefs = (await db.prefs.get('prefs'))!;
   const now = Math.floor(Date.now() / 1000);
   const known = new Set((await db.events.toArray()).filter(e => e.mine && e.slot.includes(`:joined:${device}:`)).map(e => e.slot));
   const kind = deviceKind();

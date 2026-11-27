@@ -1,6 +1,6 @@
 import { bytesToHex } from '@noble/hashes/utils.js';
 import {
-  asMember, buildRekeyEvent, buildRosterEvent, buildVaultEvent, fingerprint, groupKeys, memberKeys, randomWords,
+  asMember, buildOwnWordsEvent, buildRekeyEvent, buildRosterEvent, buildVaultEvent, fingerprint, groupKeys, memberKeys, randomWords,
   type GroupKeys, type Member, type Vault,
 } from '@family-registry/core';
 import { db, type MyGroup } from './db.ts';
@@ -39,6 +39,62 @@ function withGroups(fam: Family, vault: Vault): Vault {
   const groups = [...vault.groups];
   for (const g of fam.me.groups) if (!groups.some(x => x.tag === g.tag)) groups.push({ tag: g.tag, words: g.words, organizer: g.organizer });
   return { ...vault, groups };
+}
+
+/*
+ * Keeping the backup whole. Everyone's app sends their own words to the organizers, sealed for
+ * them; an organizer's app adds anyone missing from the vault. So a lost or overwritten vault
+ * fills in again by itself as people open the app.
+ */
+
+let sharing = false;
+/** Sends my words to the other organizers, once per set of organizers. Only after a full sync. */
+export async function shareMyWords(fam: Family) {
+  if (sharing || !fam.people.has(fam.me.pubkey)) return;
+  const organizers = [...fam.people.values()].filter(p => p.organizer && p.pubkey !== fam.me.pubkey).map(p => p.pubkey);
+  if (!organizers.length) return;
+  const sent = fam.ownWords.get(fam.me.pubkey);
+  if (sent && organizers.every(o => sent.for.includes(o)) && sent.words.join('-') === fam.me.memberWords.join('-')) return;
+  sharing = true;
+  try {
+    await publish(buildOwnWordsEvent(fam.me.memberWords, organizers, groupsOf(fam.me).map(g => g.tag), secretKeyOf(fam.me), nextTime(sent?.at)));
+  } finally {
+    sharing = false;
+  }
+}
+
+/** Whether some words make some key (scrypt: about a second, so each is worked out once). */
+const wordsFit = new Map<string, Promise<boolean>>();
+const fits = (pubkey: string, words: string[]) => {
+  const k = `${pubkey}:${words.join('-')}`;
+  if (!wordsFit.has(k)) wordsFit.set(k, memberKeys(words).then(m => m.pubkey === pubkey));
+  return wordsFit.get(k)!;
+};
+
+let repairing = false;
+/**
+ * As an organizer: puts anyone missing from the vault back in, from the words they sent (checked
+ * against their key). Only after a full sync, and only adds to a vault that's already here, so it
+ * can never replace the real one with a smaller one.
+ */
+export async function repairBackup(fam: Family) {
+  if (repairing || !fam.isOrganizer || !fam.vault) return;
+  const have = new Set(fam.vault.people.map(p => p.pubkey));
+  const candidates = [...fam.ownWords].filter(([pk]) => !have.has(pk) && fam.people.has(pk));
+  if (!candidates.length) return;
+  repairing = true;
+  try {
+    const add: Vault['people'] = [];
+    for (const [pubkey, w] of candidates) if (await fits(pubkey, w.words)) add.push({ pubkey, words: w.words });
+    if (!add.length) return;
+    const now = await family();
+    if (!now.vault) return;
+    const vault = withGroups(now, now.vault);
+    const missing = add.filter(a => !vault.people.some(p => p.pubkey === a.pubkey));
+    if (missing.length) await saveVault(now, { ...vault, people: [...vault.people, ...missing] });
+  } finally {
+    repairing = false;
+  }
 }
 
 export interface NewPerson {

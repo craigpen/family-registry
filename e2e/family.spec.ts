@@ -68,6 +68,59 @@ test("someone else's link on a signed-in device asks before switching", async ({
   await ben.context().close();
 });
 
+test('switching a device from another family to the organizer keeps everyone in the family', async ({ page: dad, browser }) => {
+  test.setTimeout(120_000);
+  await startFamily(dad, 'Dad');
+  const momLink = await addPersonAndGetLink(dad, 'Mom');
+  await dad.keyboard.press('Escape');
+  const mom = await openOnNewDevice(browser, momLink);
+  await expect(mom.getByRole('heading', { name: 'Welcome Mom!' })).toBeVisible();
+  await leaveWelcome(mom);
+
+  // Dad's own link, as his backup holds it.
+  const dadLink = await dad.evaluate(() => new Promise<string>((resolve, reject) => {
+    const open = indexedDB.open('family-registry');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const get = open.result.transaction('identity').objectStore('identity').get('me');
+      get.onsuccess = () => {
+        const me = get.result as { memberWords: string[]; groups: { words: string[]; organizer: string[] }[] };
+        resolve(`./#g=${me.groups[0]!.words.join('-')}&m=${me.memberWords.join('-')}&o=${me.groups[0]!.organizer.join('-')}`);
+      };
+    };
+  }));
+
+  // A computer that was set up in a different family (fully synced), then switched to Dad.
+  const other = await (await browser.newContext()).newPage();
+  await startFamily(other, 'Kim');
+  await other.goto(dadLink);
+  await expect(other.getByRole('heading', { name: 'This link is for someone else' })).toBeVisible();
+  await other.getByRole('button', { name: 'Switch' }).click();
+  await expect(other.getByRole('heading', { name: 'Welcome Dad!' })).toBeVisible({ timeout: 15_000 });
+  await expect(other.getByText(/You're in Our family with 1 other/)).toBeVisible({ timeout: 15_000 });
+  // Past whichever one-time steps still show here (Dad has another device; this one saw the how-to as Kim).
+  await other.getByRole('button', { name: "Let's go" }).click();
+  const mom2 = other.getByRole('button', { name: /Mom/ });
+  const steps = ['Skip for now', 'Not now', 'Skip'].map(name => other.getByRole('button', { name, exact: true }));
+  const any = steps.reduce((a, b) => a.or(b), mom2);
+  while (!(await mom2.isVisible())) {
+    await any.first().waitFor();
+    for (const b of steps) if (await b.isVisible()) { await b.click(); break; }
+  }
+  await expect(mom2).toBeVisible({ timeout: 15_000 });
+
+  // The family stays whole everywhere: no device was left thinking Dad is alone.
+  await other.waitForTimeout(3000);
+  for (const page of [dad, other]) {
+    await page.reload();
+    await expect(page.getByRole('button', { name: /Mom/ })).toBeVisible({ timeout: 15_000 });
+  }
+  await mom.reload();
+  await expect(mom.getByRole('button', { name: /Dad/ })).toBeVisible({ timeout: 15_000 });
+  await other.context().close();
+  await mom.context().close();
+});
+
 test('a second group: in-laws see the people in it', async ({ page: dad, browser }) => {
   await startFamily(dad, 'Dad');
   await addPersonAndGetLink(dad, 'Mom');

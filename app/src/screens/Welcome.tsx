@@ -89,7 +89,11 @@ export function Welcome({ fam, waiting, onDone }: { fam: Family; waiting: boolea
   // Set up on another device already? Decided once, on leaving the greeting: a device that this
   // one's setup step leads to (Chrome, the Home Screen app) arrives later and mustn't count.
   const [elsewhere, setElsewhere] = useState<boolean | null>(null);
-  const elsewhereNow = () => [...(fam.devices.get(fam.me.pubkey)?.keys() ?? [])].some(d => d !== prefs?.device);
+  // This device's own id is read fresh: its first "joined" can arrive before the prefs above catch up.
+  const elsewhereNow = async () => {
+    const mine = (await db.prefs.get('prefs'))?.device ?? prefs?.device;
+    return [...(fam.devices.get(fam.me.pubkey)?.keys() ?? [])].some(d => d !== mine);
+  };
 
   /** The next step after `from` that still has something to do. */
   const after = (from: Step, before: boolean): Step | 'leave' => {
@@ -102,8 +106,8 @@ export function Welcome({ fam, waiting, onDone }: { fam: Family; waiting: boolea
     }
     return 'leave';
   };
-  const next = (from: Step) => {
-    const before = elsewhere ?? elsewhereNow();
+  const next = async (from: Step) => {
+    const before = elsewhere ?? await elsewhereNow();
     if (elsewhere === null) setElsewhere(before);
     const to = after(from, before);
     if (to === 'leave') onDone('family', name); else setStep(to);
@@ -113,15 +117,15 @@ export function Welcome({ fam, waiting, onDone }: { fam: Family; waiting: boolea
     <section className="screen welcome" aria-busy="true"><div className="spinner" /><p>{c.finding}</p></section>
   );
 
-  if (step === 'about') return <AboutYou fam={fam} name={name} onNext={() => next('about')} />;
+  if (step === 'about') return <AboutYou fam={fam} name={name} onNext={() => void next('about')} />;
 
   if (step === 'setup') return (
     <section className="screen setup">
       <DeviceSetup fam={fam} state={setup} />
       {setup.done
-        ? <button className="btn primary" onClick={() => next('setup')}>{copy.setup.continue}</button>
+        ? <button className="btn primary" onClick={() => void next('setup')}>{copy.setup.continue}</button>
         : <>
-          <button className="btn ghost" onClick={() => { void markDismissed(); next('setup'); }}>{copy.setup.notNow}</button>
+          <button className="btn ghost" onClick={() => { void markDismissed(); void next('setup'); }}>{copy.setup.notNow}</button>
           <p className="hint" style={{ textAlign: 'center' }}>{copy.setup.later}</p>
         </>}
     </section>
@@ -146,7 +150,7 @@ export function Welcome({ fam, waiting, onDone }: { fam: Family; waiting: boolea
       {device.inApp ? (
         <OpenInBrowser platform={device.platform} />
       ) : (
-        <button className="btn primary" disabled={!known && !fam.isOrganizer && !name.trim()} onClick={() => next('hi')}>
+        <button className="btn primary" disabled={!known && !fam.isOrganizer && !name.trim()} onClick={() => void next('hi')}>
           {c.start} <ArrowRight weight="bold" aria-hidden />
         </button>
       )}

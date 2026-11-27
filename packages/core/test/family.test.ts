@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { generateSecretKey, getPublicKey } from 'nostr-tools/pure';
 import {
-  buildGroupEvent, buildItemEvent, buildJoinedEvent, buildProfileEvent, buildRekeyEvent, buildRosterEvent, buildVaultEvent, deriveState, fingerprint, groupKeys,
+  buildGroupEvent, buildItemEvent, buildJoinedEvent, buildOwnWordsEvent, buildProfileEvent, buildRekeyEvent, buildRosterEvent, buildVaultEvent, deriveState, fingerprint, groupKeys,
   profileTag,
   newItemId, newItemKey, randomWords, readEvent, readVaultEvent, replaceableKey,
   type EventRecord, type GroupAccess, type MemberInput,
@@ -141,6 +141,22 @@ describe('vault', () => {
     expect(readVaultEvent(ev, dad.sk)).toEqual(vault);
     expect(readVaultEvent(ev, mom.sk)).toEqual(vault);
     expect(readVaultEvent(ev, lily.sk)).toBeNull();
+  });
+});
+
+describe('own words for the organizers', () => {
+  it('only the organizers and the person can open them; the newest wins', async () => {
+    const { group, roster } = await family();
+    const old = randomWords(), words = randomWords();
+    const evs = [
+      buildOwnWordsEvent(old, [dad.pk], [group.tag], mom.sk, 200),
+      buildOwnWordsEvent(words, [dad.pk], [group.tag], mom.sk, 300),
+    ];
+    const state = deriveState(read([roster, ...evs], [group]), [group]);
+    expect(state.ownWords.get(mom.pk)).toEqual({ words, for: [mom.pk, dad.pk], at: 300 });
+    expect(read(evs, [group], mom.sk)[1]).toMatchObject({ type: 'words', words });
+    expect(read(evs, [group], lily.sk).every(r => r.type === 'unreadable')).toBe(true);
+    expect(deriveState(read([roster, ...evs], [group], lily.sk), [group]).ownWords.size).toBe(0);
   });
 });
 

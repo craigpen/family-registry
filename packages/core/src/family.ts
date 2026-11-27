@@ -5,7 +5,7 @@ import { newItemKey, open, seal, unwrapKey, wrapKey } from './crypto.ts';
 import { KIND, MAX_FUTURE_SECONDS, newestVersion, readItemEvent } from './events.ts';
 import { claimTag, openClaim, openReveal, resolveClaims, type Claim, type ClaimSummary } from './giving.ts';
 import {
-  isTombstone, parseJoined, parseProfile, parseRekey, parseRoster, parseVault,
+  isTombstone, parseJoined, parseOwnWords, parseProfile, parseRekey, parseRoster, parseVault,
   type DeviceKind, type Item, type Joined, type Member, type Profile, type Roster, type RosterInput, type Tombstone, type Vault,
 } from './schema.ts';
 
@@ -56,6 +56,19 @@ export function buildVaultEvent(vault: Vault, organizers: string[], groupTags: s
   return finalizeEvent({ kind: KIND, created_at: createdAt, tags, content: seal(vault, k) }, sk);
 }
 
+/**
+ * A person's own words, for the organizers (see OwnWordsV1). Sealed the same way as the vault,
+ * for each organizer and the person, and tagged with each of their groups.
+ */
+export function buildOwnWordsEvent(words: string[], organizers: string[], groupTags: string[], sk: Uint8Array, createdAt = now()): Event {
+  const k = newItemKey();
+  const tags: string[][] = [['d', 'words'], ...groupTags.map(t => ['h', t])];
+  for (const pk of new Set([getPublicKey(sk), ...organizers])) {
+    tags.push(['p', pk, wrapKey(k, nip44.utils.getConversationKey(sk, pk))]);
+  }
+  return finalizeEvent({ kind: KIND, created_at: createdAt, tags, content: seal({ v: 1, words }, k) }, sk);
+}
+
 /** Opens content sealed for a list of people (the vault, a rekey), if this key is one of them. */
 function openForMe(ev: Event, sk: Uint8Array): unknown {
   const me = getPublicKey(sk);
@@ -89,6 +102,8 @@ export type EventRecord =
   | { type: 'profile'; id: string; author: string; createdAt: number; group: string; person: string; profile: Profile }
   | { type: 'item'; id: string; author: string; createdAt: number; itemId: string; itemKey: Uint8Array; groups: string[]; content: Item | Tombstone }
   | { type: 'vault'; id: string; author: string; createdAt: number; vault: Vault }
+  /** Someone's own words, for the organizers. `for` is everyone it's sealed for. Not yet checked against the author's key. */
+  | { type: 'words'; id: string; author: string; createdAt: number; words: string[]; for: string[] }
   /** New words for `group` (the old one), readable only by the members who stay. */
   | { type: 'rekey'; id: string; author: string; createdAt: number; group: string; words: string[] }
   /** Claims and reveals: verified, but opened later with the item's key (see deriveState). */
@@ -112,6 +127,10 @@ export function readEvent(ev: Event, groups: GroupKeys[], sk: Uint8Array, opts: 
   if (d === 'vault') {
     const vault = readVaultEvent(ev, sk);
     return vault ? { ...base, type: 'vault', vault } : no;
+  }
+  if (d === 'words') {
+    const own = parseOwnWords(openForMe(ev, sk));
+    return own ? { ...base, type: 'words', words: own.words, for: ev.tags.filter(t => t[0] === 'p').map(t => t[1]!) } : no;
   }
   if (d.startsWith('claim:') || d.startsWith('given:')) return { ...base, type: 'sealed', d, content: ev.content };
   const h = ev.tags.find(t => t[0] === 'h')?.[1];
@@ -202,6 +221,8 @@ export interface FamilyState {
   profiles: Map<string, ProfileState>;
   /** Group tag -> the new words an organizer gave it (someone was removed). This device should move to them. */
   rekeys: Map<string, { words: string[]; by: string; at: number }>;
+  /** pubkey -> the newest words they sent the organizers (readable here only on an organizer's or their own device). */
+  ownWords: Map<string, { words: string[]; for: string[]; at: number }>;
 }
 
 /**
@@ -332,5 +353,12 @@ export function deriveState(records: EventRecord[], groups: GroupAccess[]): Fami
     if (!cur || r.createdAt > cur.at) rekeys.set(r.group, { words: r.words, by: r.author, at: r.createdAt });
   }
 
-  return { groups: groupStates, people, items, removed, joined, devices: devicesSeen, vault, profiles, rekeys };
+  const ownWords = new Map<string, { words: string[]; for: string[]; at: number }>();
+  for (const r of records) {
+    if (r.type !== 'words') continue;
+    const cur = ownWords.get(r.author);
+    if (!cur || r.createdAt > cur.at) ownWords.set(r.author, { words: r.words, for: r.for, at: r.createdAt });
+  }
+
+  return { groups: groupStates, people, items, removed, joined, devices: devicesSeen, vault, profiles, rekeys, ownWords };
 }

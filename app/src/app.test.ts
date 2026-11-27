@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { parseInvite } from '@family-registry/core';
+import { hexToBytes } from '@noble/hashes/utils.js';
+import { buildOwnWordsEvent, buildVaultEvent, parseInvite, randomWords } from '@family-registry/core';
 import { RegistryDB, db, useDatabase } from './db.ts';
 import { deriveFamily } from './family.ts';
 import { signIn, startFamily, switchTo } from './identity.ts';
 import { addItem, markGot, removeItem, shareItemsWithAllGroups, updateItem } from './items.ts';
-import { addPerson, createGroup, inviteLinkFor, markInvited } from './people.ts';
+import { addPerson, createGroup, inviteLinkFor, markInvited, repairBackup, shareMyWords } from './people.ts';
 import { ingest } from './store.ts';
 
 let n = 0;
@@ -88,6 +89,57 @@ describe('people and invites', () => {
     expect(moms.isOrganizer).toBe(false);
     expect(moms.vault).toBeNull(); // only organizers can open it
     expect(moms.itemsOf(fam.me.pubkey).map(i => i.id)).toEqual([dadsItem]);
+  });
+
+  it("a lost backup fills in again: Mom's phone sends her words, Dad's app checks and adds them", async () => {
+    const fam = await family();
+    const tag = fam.groups[0]!.tag;
+    const mom = await addPerson({ name: 'Mom', groups: [tag] });
+    const momWords = (await family()).vault!.people.find(p => p.pubkey === mom)!.words;
+    const link = inviteLinkFor(await family(), mom, tag)!;
+    const dads = db;
+
+    // Mom's phone sends her words, once.
+    fresh();
+    await signIn(parseInvite(new URL(link).hash)!);
+    for (const e of await dads.events.toArray()) await ingest(e.event);
+    await shareMyWords(await family());
+    await shareMyWords(await family());
+    const fromMom = (await db.events.toArray()).filter(e => e.mine).map(e => e.event);
+    expect(fromMom.filter(e => e.tags.some(t => t[0] === 'd' && t[1] === 'words'))).toHaveLength(1);
+
+    // Dad's backup is overwritten with just him (as happened once), and someone sends words that aren't theirs.
+    useDatabase(dads);
+    const me = (await db.identity.get('me'))!;
+    const sk = hexToBytes(me.secretKey);
+    await ingest(buildVaultEvent({ v: 1, groups: [], people: [{ pubkey: me.pubkey, words: me.memberWords }] }, [], [tag], sk, Math.floor(Date.now() / 1000) + 5));
+    expect((await family()).vault!.people.map(p => p.pubkey)).toEqual([me.pubkey]);
+    await repairBackup(await family());
+    expect((await family()).vault!.people.map(p => p.pubkey)).toEqual([me.pubkey]);
+
+    for (const e of fromMom) await ingest(e);
+    await repairBackup(await family());
+    const vault = (await family()).vault!;
+    expect(vault.people.find(p => p.pubkey === mom)?.words).toEqual(momWords);
+    expect(vault.groups.map(g => g.tag)).toContain(tag);
+  });
+
+  it("words that don't make the sender's key are never added to the backup", async () => {
+    const fam = await family();
+    const tag = fam.groups[0]!.tag;
+    const mom = await addPerson({ name: 'Mom', groups: [tag] });
+    const link = inviteLinkFor(await family(), mom, tag)!;
+    const dads = db;
+    fresh();
+    await signIn(parseInvite(new URL(link).hash)!);
+    const momSk = hexToBytes((await db.identity.get('me'))!.secretKey);
+    const wrong = buildOwnWordsEvent(randomWords(), [fam.me.pubkey], [tag], momSk, Math.floor(Date.now() / 1000) + 5);
+    useDatabase(dads);
+    const me = (await db.identity.get('me'))!;
+    await ingest(buildVaultEvent({ v: 1, groups: [], people: [{ pubkey: me.pubkey, words: me.memberWords }] }, [], [tag], hexToBytes(me.secretKey), Math.floor(Date.now() / 1000) + 5));
+    await ingest(wrong);
+    await repairBackup(await family());
+    expect((await family()).vault!.people.map(p => p.pubkey)).toEqual([me.pubkey]);
   });
 
   it("opening someone else's link doesn't silently replace you", async () => {
