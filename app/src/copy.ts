@@ -234,6 +234,10 @@ export const copy = {
     goesMine: 'They go on your own list.',
     goesHelper: 'They go on {whose} list, which you help manage.',
     goesIdeas: 'They become secret ideas for {name}. Everyone else sees them; {name} won\'t.',
+    /** Two buttons under the faces, only for someone whose list you help manage: their list, or secret ideas. */
+    howLabel: 'Where the things go for {name}',
+    chooseList: 'On {whose} list',
+    chooseIdeas: 'Secret ideas',
     /** Above the ticked list. */
     asIdeas: 'As secret ideas for {name}',
     onto: 'Onto {whose} list',

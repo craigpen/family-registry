@@ -34,10 +34,35 @@ export const parseImportedList = (raw: unknown) => {
 
 export type ImportMode = 'mine' | 'helper' | 'ideas';
 
-/** Where items go for a given person: my list, a list I help keep, or secret ideas. */
-export function modeFor(fam: Family, pubkey: string): ImportMode {
+/** True when I help keep this person's list, so their list (not only secret ideas) is mine to fill. */
+export const canFillListOf = (fam: Family, pubkey: string) =>
+  pubkey !== fam.me.pubkey && !!fam.people.get(pubkey)?.helpers.includes(fam.me.pubkey);
+
+/**
+ * Where items go for a given person: my list, a list I help keep, or secret ideas.
+ * Someone who helps keep a list can still choose secret ideas for that person (`secret`).
+ */
+export function modeFor(fam: Family, pubkey: string, secret = false): ImportMode {
   if (pubkey === fam.me.pubkey) return 'mine';
-  return fam.people.get(pubkey)?.helpers.includes(fam.me.pubkey) ? 'helper' : 'ideas';
+  return canFillListOf(fam, pubkey) && !secret ? 'helper' : 'ideas';
+}
+
+/*
+ * What the person was doing when they chose Import from the add sheet (adding a secret idea for
+ * Amelia, say), so the import page starts there. Kept for this tab only, and read once.
+ */
+const INTENT = 'fr/import-intent';
+export interface ImportIntent { owner?: string; secret?: boolean }
+export function rememberImportIntent(intent: ImportIntent) {
+  try { sessionStorage.setItem(INTENT, JSON.stringify(intent)); } catch { /* private mode: just no head start */ }
+}
+export function takeImportIntent(): ImportIntent {
+  try {
+    const raw = sessionStorage.getItem(INTENT);
+    sessionStorage.removeItem(INTENT);
+    const v = raw ? JSON.parse(raw) as ImportIntent : {};
+    return { owner: typeof v.owner === 'string' ? v.owner : undefined, secret: v.secret === true };
+  } catch { return {}; }
 }
 
 /** "Lily's birthday" suggests Lily; otherwise whoever this list went to last time, else me. */
@@ -51,8 +76,8 @@ export function suggestTarget(fam: Family, list: ImportedList, remembered?: stri
 const asinOf = (url: string) => url.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/)?.[1];
 
 /** Items already on the chosen list (matched by Amazon product ID, or failing that by title). */
-export function alreadyThere(fam: Family, target: string, item: ImportedItem): boolean {
-  const mode = modeFor(fam, target);
+export function alreadyThere(fam: Family, target: string, item: ImportedItem, secret = false): boolean {
+  const mode = modeFor(fam, target, secret);
   const existing = fam.itemsOf(target).filter(i => (mode === 'ideas') === i.content.surprise);
   return existing.some(i =>
     (item.asin && i.content.links.some(l => asinOf(l) === item.asin)) ||
@@ -60,8 +85,8 @@ export function alreadyThere(fam: Family, target: string, item: ImportedItem): b
 }
 
 /** Adds the chosen items, and remembers where this list goes for next time. */
-export async function importItems(fam: Family, list: ImportedList, target: string, items: ImportedItem[], onProgress?: (n: number) => void): Promise<number> {
-  const mode = modeFor(fam, target);
+export async function importItems(fam: Family, list: ImportedList, target: string, items: ImportedItem[], onProgress?: (n: number) => void, secret = false): Promise<number> {
+  const mode = modeFor(fam, target, secret);
   let n = 0;
   for (const it of items) {
     const draft = {

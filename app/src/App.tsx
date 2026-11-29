@@ -293,7 +293,7 @@ function Main({ fam, nav, largeText }: { fam: Family; nav: ReturnType<typeof use
       {body}
       <AddSheet open={sheet?.kind === 'add' || sheet?.kind === 'edit'} onClose={close} onSave={save}
         editing={sheet?.kind === 'edit' ? current : undefined} prefill={sheet?.kind === 'add' ? sheet.prefill : undefined}
-        secret={sheet?.kind === 'edit' ? !!current?.content.surprise : addSecret}
+        secret={sheet?.kind === 'edit' ? !!current?.content.surprise : addSecret} owner={addOwner}
         forName={sheet?.kind === 'edit' ? ownerName(current) : addOwner ? nameOf(addOwner) : undefined} />
       <ItemSheet item={sheet?.kind === 'item' ? current : undefined} viewer={me} nameOf={nameOf} canEdit={canEdit(current)}
         ownerName={ownerName(current)} ownerBirthday={owner?.birthday} onClose={close}

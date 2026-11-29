@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { copy } from '../copy.ts';
 import { db } from '../db.ts';
 import type { Family } from '../family.ts';
-import { alreadyThere, importItems, listenForList, modeFor, suggestTarget, type ImportedList } from '../importing.ts';
+import { alreadyThere, canFillListOf, importItems, listenForList, modeFor, suggestTarget, takeImportIntent, type ImportedList } from '../importing.ts';
 import { Avatar, firstName } from '../ui/bits.tsx';
 import { plural, rich, t } from '../ui/text.tsx';
 
@@ -15,8 +15,11 @@ const c = copy.importing;
  * then every item with a tick, then one button. PLAN.md "Importing an Amazon list".
  */
 export function Import({ fam, onDone, onCancel }: { fam: Family; onDone: (target: string, n: number) => void; onCancel: () => void }) {
+  const [intent] = useState(takeImportIntent);
   const [list, setList] = useState<ImportedList | null>(null);
   const [target, setTarget] = useState<string | null>(null);
+  // Secret ideas rather than their list: only a choice for a list I help keep (otherwise it's always ideas).
+  const [secret, setSecret] = useState(!!intent.secret);
   const [step, setStep] = useState<'who' | 'review'>('who');
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [progress, setProgress] = useState<number | null>(null);
@@ -24,10 +27,10 @@ export function Import({ fam, onDone, onCancel }: { fam: Family; onDone: (target
 
   useEffect(() => listenForList(l => setList(cur => cur ?? l)), []);
   useEffect(() => {
-    if (list && target === null) setTarget(suggestTarget(fam, list, prefs?.importTargets?.[list.url]));
-  }, [list, prefs, fam, target]);
+    if (list && target === null) setTarget(suggestTarget(fam, list, intent.owner ?? prefs?.importTargets?.[list.url]));
+  }, [list, prefs, fam, target, intent]);
 
-  const dupes = useMemo(() => new Set(list && target ? list.items.map((it, i) => (alreadyThere(fam, target, it) ? i : -1)).filter(i => i >= 0) : []), [list, target, fam]);
+  const dupes = useMemo(() => new Set(list && target ? list.items.map((it, i) => (alreadyThere(fam, target, it, secret) ? i : -1)).filter(i => i >= 0) : []), [list, target, fam, secret]);
   useEffect(() => {
     if (list && step === 'review') setPicked(new Set(list.items.map((_, i) => i).filter(i => !dupes.has(i))));
   }, [step, list, dupes]);
@@ -43,7 +46,8 @@ export function Import({ fam, onDone, onCancel }: { fam: Family; onDone: (target
 
   const people = [fam.self, ...fam.others];
   const who = target ? fam.people.get(target) ?? fam.self : fam.self;
-  const mode = target ? modeFor(fam, target) : 'mine';
+  const mode = target ? modeFor(fam, target, secret) : 'mine';
+  const choosable = !!target && canFillListOf(fam, target);
   const name = firstName(who.name);
   const whose = target === fam.me.pubkey ? c.your : t(c.whose, { name });
 
@@ -54,7 +58,7 @@ export function Import({ fam, onDone, onCancel }: { fam: Family; onDone: (target
   if (step === 'review') {
     const go = async () => {
       setProgress(0);
-      const n = await importItems(fam, list, target!, list.items.filter((_, i) => picked.has(i)), setProgress);
+      const n = await importItems(fam, list, target!, list.items.filter((_, i) => picked.has(i)), setProgress, mode === 'ideas');
       onDone(target!, n);
     };
     return (
@@ -97,6 +101,12 @@ export function Import({ fam, onDone, onCancel }: { fam: Family; onDone: (target
           </button>
         ))}
       </div>
+      {choosable && (
+        <div className="tabs" role="group" aria-label={t(c.howLabel, { name })} style={{ marginTop: 16, marginBottom: 0 }}>
+          <button className="chip" aria-pressed={!secret} onClick={() => setSecret(false)}>{t(c.chooseList, { whose })}</button>
+          <button className="chip" aria-pressed={secret} onClick={() => setSecret(true)}><EyeSlash aria-hidden /> {c.chooseIdeas}</button>
+        </div>
+      )}
       <div className="note" style={{ marginTop: 16 }}>
         {mode === 'ideas' && <EyeSlash aria-hidden />}
         <span>{mode === 'mine' ? c.goesMine : mode === 'helper' ? t(c.goesHelper, { whose }) : t(c.goesIdeas, { name })}</span>

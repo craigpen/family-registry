@@ -8,6 +8,7 @@ import { addIdea, addItem, removeItem, reveal, revealPastGifts, setClaim } from 
 import { addPerson, inviteLinkFor, updatePerson } from './people.ts';
 import { groupsOf, ingest } from './store.ts';
 import { listsTable } from './listsTable.ts';
+import { alreadyThere, importItems, modeFor } from './importing.ts';
 
 /*
  * A small family on separate "devices" (separate databases). A shared list of events
@@ -187,5 +188,25 @@ describe('helpers and managed people', () => {
     await sync('mom');
     await sync('lily');
     expect((await family()).items.find(i => i.id === id)).toBeUndefined();
+  });
+
+  it('a helper can import a list as secret ideas, which the person never sees', async () => {
+    await use('dad');
+    await updatePerson(lily, { helpers: [mom] });
+    await sync('dad');
+    await sync('mom');
+    const fam = await family();
+    expect(modeFor(fam, lily)).toBe('helper');
+    expect(modeFor(fam, lily, true)).toBe('ideas');
+    const list = { source: 'amazon', name: 'Lily’s wish list', url: 'https://www.amazon.com/hz/wishlist/ls/X', items: [
+      { asin: '', title: 'Kite', url: '', image: '', price: '', highest: false, notes: '' },
+    ] };
+    await importItems(fam, list, lily, list.items, undefined, true);
+    await sync('mom');
+    expect((await family()).itemsOf(lily).map(i => [i.content.title, i.content.surprise])).toEqual([['Kite', true]]);
+    expect(alreadyThere(await family(), lily, list.items[0]!, true)).toBe(true);
+    expect(alreadyThere(await family(), lily, list.items[0]!)).toBe(false);
+    await sync('lily');
+    expect((await family()).itemsOf(lily)).toEqual([]);
   });
 });

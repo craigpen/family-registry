@@ -1,5 +1,6 @@
 import type { AddPrefill } from '@family-registry/core';
 import { isExtensionOrigin } from './embed.tsx';
+import { rememberImportIntent, type ImportIntent } from './importing.ts';
 
 /*
  * When the app is shown in the browser extension's side panel, the panel can tell it what's
@@ -47,4 +48,7 @@ export const pageBesidePanel = () => ask('fr/page-request', 8000);
 export const allowPagesAndRead = () => ask('fr/allow-pages', 60_000);
 
 /** Imports the list open beside the panel; the panel switches to the import page to receive it. */
-export const importListBesidePanel = () => parent.postMessage({ type: 'fr/import-page' }, '*'); // carries no data
+export const importListBesidePanel = (intent: ImportIntent = {}) => {
+  rememberImportIntent(intent); // stays in this frame: the panel only gets "show the import page"
+  parent.postMessage({ type: 'fr/import-page' }, '*'); // carries no data
+};

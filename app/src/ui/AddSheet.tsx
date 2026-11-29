@@ -40,11 +40,13 @@ function fromItem(it: ItemState): ItemDraft {
 }
 
 /** The one Add sheet every path ends in (PLAN.md section 7). Also edits an existing item. */
-export function AddSheet({ open, onClose, onSave, editing, prefill, forName, secret }: {
+export function AddSheet({ open, onClose, onSave, editing, prefill, forName, owner, secret }: {
   open: boolean; onClose: () => void; onSave: (d: ItemDraft) => Promise<void>;
   editing?: ItemState; prefill?: AddPrefill | null;
   /** Set when adding to a list you help keep, or a secret idea for someone. */
   forName?: string;
+  /** Whose list this adds to (when not mine), so a list import starts there. */
+  owner?: string;
   secret?: boolean;
 }) {
   const [d, setD] = useState<ItemDraft>(empty);
@@ -157,7 +159,7 @@ export function AddSheet({ open, onClose, onSave, editing, prefill, forName, sec
         <div className="card list-offer">
           <h3><ListChecks aria-hidden /> {c.listTitle}</h3>
           <p>{t(c.listText, { name: pageList.name, count: !pageList.count ? '' : pageList.count >= 10 ? t(c.listCountMore, { n: pageList.count }) : plural(c.listCount, pageList.count) })}</p>
-          <button className="btn primary" onClick={() => { importListBesidePanel(); onClose(); }}><DownloadSimple weight="bold" aria-hidden /> {c.importList}</button>
+          <button className="btn primary" onClick={() => { importListBesidePanel({ owner, secret }); onClose(); }}><DownloadSimple weight="bold" aria-hidden /> {c.importList}</button>
         </div>
       )}
       {pageState === 'needs-permission' && (
