@@ -7,6 +7,9 @@
 // gets a name guessed from the link. A "$" price ("$24.99") is kept as the price. Text after
 // " -- " is kept as notes. A line ending in "!!" is marked "really wants it".
 //
+// Or a .json file: an array of { title, links?, price?, notes?, reallyWant? }, for lists
+// whose wishes span several lines (worked out by hand first).
+//
 // --for <name>  puts them on someone else's list you help keep (a child's, say), or with
 //               --ideas, makes them secret ideas for that person (hidden from them).
 // --relay       sends to these relays instead of the real ones (repeatable; for testing).
@@ -60,7 +63,13 @@ function parseLine(raw) {
   if (!title) return null;
   return { title: title.slice(0, 200), links: links.slice(0, 10), price, notes: notes?.slice(0, 2000), reallyWant };
 }
-const wishes = readFileSync(opt.file, 'utf8').split(/\r?\n/).map(parseLine).filter(Boolean);
+const text = readFileSync(opt.file, 'utf8');
+const wishes = opt.file.toLowerCase().endsWith('.json')
+  ? JSON.parse(text).map(w => ({
+    title: String(w.title).trim().slice(0, 200), links: (w.links ?? []).map(normalizeUrl).slice(0, 10),
+    price: w.price || undefined, notes: w.notes?.trim().slice(0, 2000) || undefined, reallyWant: !!w.reallyWant,
+  })).filter(w => w.title)
+  : text.split(/\r?\n/).map(parseLine).filter(Boolean);
 if (!wishes.length) { console.error('No wishes found in that file.'); process.exit(1); }
 
 const rl = createInterface({ input: process.stdin, output: process.stdout });
